@@ -1,6 +1,28 @@
-// The module 'vscode' contains the VS Code extensibility API
-// Import the module and reference it with the alias vscode in your code below
 import * as vscode from 'vscode';
+
+class EnvironmentTreeItem extends vscode.TreeItem {
+	constructor(label: string) {
+		super(label, vscode.TreeItemCollapsibleState.None);
+	}
+}
+
+class EnvironmentTreeDataProvider implements vscode.TreeDataProvider<EnvironmentTreeItem> {
+	getTreeItem(element: EnvironmentTreeItem): vscode.TreeItem {
+		return element;
+	}
+
+	getChildren(element?: EnvironmentTreeItem): Promise<EnvironmentTreeItem[]> {
+		if (element) {
+			return Promise.resolve([]);
+		}
+
+		const items = [
+			new EnvironmentTreeItem('Nenhum ambiente configurado')
+		];
+
+		return Promise.resolve(items);
+	}
+}
 
 // This method is called when your extension is activated
 // Your extension is activated the very first time the command is executed
@@ -9,6 +31,11 @@ export function activate(context: vscode.ExtensionContext) {
 	// Use the console to output diagnostic information (console.log) and errors (console.error)
 	// This line of code will only be executed once when your extension is activated
 	console.log('Congratulations, your extension "entropy-env-manager" is now active!');
+
+	const treeDataProvider = new EnvironmentTreeDataProvider();
+	const treeView = vscode.window.createTreeView('entropyEnvManager.environments', {
+		treeDataProvider
+	});
 
 	// The command has been defined in the package.json file
 	// Now provide the implementation of the command with registerCommand
@@ -19,8 +46,8 @@ export function activate(context: vscode.ExtensionContext) {
 		vscode.window.showInformationMessage('Hello World from Entropy Env Manager!');
 	});
 
-	context.subscriptions.push(disposable);
+	context.subscriptions.push(treeView, disposable);
 }
 
 // This method is called when your extension is deactivated
-export function deactivate() {}
+export function deactivate() { }

@@ -9,7 +9,9 @@
   "categories": [
     "Other"
   ],
-  "activationEvents": [],
+  "activationEvents": [
+    "onView:entropyEnvManager.environments"
+  ],
   "main": "./out/extension.js",
   "contributes": {
     "commands": [
@@ -17,7 +19,24 @@
         "command": "entropy-env-manager.helloWorld",
         "title": "Hello World"
       }
-    ]
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "entropyEnvManager",
+          "title": "Entropy",
+          "icon": "resources/env-manager.svg"
+        }
+      ]
+    },
+    "views": {
+      "entropyEnvManager": [
+        {
+          "id": "entropyEnvManager.environments",
+          "name": "Ambientes Python"
+        }
+      ]
+    }
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
