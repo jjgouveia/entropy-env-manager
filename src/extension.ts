@@ -23,11 +23,18 @@ type PackageInfo = {
 	version: string;
 };
 
+type EnvironmentDetailItem = {
+	key: string;
+	value: string;
+};
+
 type TreeNode =
 	| { kind: 'info'; label: string }
 	| { kind: 'sectionActive' }
 	| { kind: 'sectionOther' }
 	| { kind: 'env'; environment: EnvironmentWithStatus }
+	| { kind: 'details'; environment: EnvironmentWithStatus }
+	| { kind: 'detail'; environment: EnvironmentWithStatus; item: EnvironmentDetailItem }
 	| { kind: 'deps'; environment: EnvironmentWithStatus }
 	| { kind: 'pkg'; environment: EnvironmentWithStatus; pkg: PackageInfo };
 
@@ -45,9 +52,13 @@ class EnvironmentTreeItem extends vscode.TreeItem {
 						? node.environment.workspaceFolderName
 							? `${node.environment.workspaceFolderName}: ${node.environment.name}`
 							: node.environment.name
-						: node.kind === 'deps'
-							? 'Dependências'
-							: `${node.pkg.name} ${node.pkg.version}`;
+						: node.kind === 'details'
+							? 'Detalhes'
+							: node.kind === 'detail'
+								? node.item.key
+								: node.kind === 'deps'
+									? 'Dependências'
+									: `${node.pkg.name} ${node.pkg.version}`;
 
 		const collapsibleState = node.kind === 'sectionActive' || node.kind === 'sectionOther'
 			? vscode.TreeItemCollapsibleState.Expanded
@@ -55,9 +66,11 @@ class EnvironmentTreeItem extends vscode.TreeItem {
 				? node.environment.isActive
 					? vscode.TreeItemCollapsibleState.Expanded
 					: vscode.TreeItemCollapsibleState.Collapsed
-				: node.kind === 'deps'
+				: node.kind === 'details'
 					? vscode.TreeItemCollapsibleState.Collapsed
-					: vscode.TreeItemCollapsibleState.None;
+					: node.kind === 'deps'
+						? vscode.TreeItemCollapsibleState.Collapsed
+						: vscode.TreeItemCollapsibleState.None;
 
 		super(label, collapsibleState);
 		this.node = node;
@@ -73,9 +86,17 @@ class EnvironmentTreeItem extends vscode.TreeItem {
 			this.description = node.environment.pythonPath;
 			this.iconPath = new vscode.ThemeIcon('python');
 			this.tooltip = node.environment.pythonPath;
+		} else if (node.kind === 'details') {
+			this.contextValue = 'details';
+			this.iconPath = new vscode.ThemeIcon('info');
 		} else if (node.kind === 'deps') {
 			this.contextValue = 'dependencies';
 			this.iconPath = new vscode.ThemeIcon('package');
+		} else if (node.kind === 'detail') {
+			this.contextValue = 'detail';
+			this.description = node.item.value;
+			this.tooltip = `${node.item.key}: ${node.item.value}`;
+			this.iconPath = new vscode.ThemeIcon('symbol-field');
 		} else if (node.kind === 'pkg') {
 			this.contextValue = 'package';
 			this.iconPath = new vscode.ThemeIcon('symbol-module');
@@ -92,6 +113,7 @@ class EnvironmentTreeDataProvider implements vscode.TreeDataProvider<Environment
 
 	private environments: EnvironmentWithStatus[] = [];
 	private packageCache = new Map<string, PackageInfo[]>();
+	private detailsCache = new Map<string, EnvironmentDetailItem[]>();
 	private refreshInProgress = false;
 	private refreshQueued = false;
 
@@ -132,7 +154,19 @@ class EnvironmentTreeDataProvider implements vscode.TreeDataProvider<Environment
 		}
 
 		if (element.node.kind === 'env') {
-			return [new EnvironmentTreeItem({ kind: 'deps', environment: element.node.environment })];
+			return [
+				new EnvironmentTreeItem({ kind: 'details', environment: element.node.environment }),
+				new EnvironmentTreeItem({ kind: 'deps', environment: element.node.environment })
+			];
+		}
+
+		if (element.node.kind === 'details') {
+			const env = element.node.environment;
+			const details = await this.getDetailsForEnvironment(env);
+			if (details.length === 0) {
+				return [new EnvironmentTreeItem({ kind: 'info', label: 'Nenhum detalhe disponível' })];
+			}
+			return details.map((item: EnvironmentDetailItem) => new EnvironmentTreeItem({ kind: 'detail', environment: env, item }));
 		}
 
 		if (element.node.kind === 'deps') {
@@ -162,6 +196,7 @@ class EnvironmentTreeDataProvider implements vscode.TreeDataProvider<Environment
 			const discovered = await this.discoverEnvironments();
 			this.environments = await this.applyActiveStatus(discovered);
 			this.packageCache.clear();
+			this.detailsCache.clear();
 			this._onDidChangeTreeData.fire(undefined);
 		} finally {
 			this.refreshInProgress = false;
@@ -261,6 +296,50 @@ class EnvironmentTreeDataProvider implements vscode.TreeDataProvider<Environment
 				.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
 			this.packageCache.set(cacheKey, pkgs);
 			return pkgs;
+		} catch {
+			return [];
+		}
+	}
+
+	private async getDetailsForEnvironment(env: EnvironmentWithStatus): Promise<EnvironmentDetailItem[]> {
+		const cacheKey = env.rootUri.fsPath;
+		const cached = this.detailsCache.get(cacheKey);
+		if (cached) {
+			return cached;
+		}
+
+		const script = [
+			"import sys, json, platform",
+			"try:\n import pip\n pip_version = getattr(pip, '__version__', '')\nexcept Exception:\n pip_version = ''",
+			"data = {",
+			"  'pythonVersion': platform.python_version(),",
+			"  'executable': sys.executable,",
+			"  'prefix': sys.prefix,",
+			"  'basePrefix': getattr(sys, 'base_prefix', ''),",
+			"  'implementation': platform.python_implementation(),",
+			"  'platform': platform.platform(),",
+			"  'pipVersion': pip_version",
+			"}",
+			"print(json.dumps(data))"
+		].join("\n");
+
+		try {
+			const result = await execFileAsync(env.pythonPath, ['-c', script]);
+			const stdout = (result.stdout ?? '').toString();
+			const raw = JSON.parse(stdout) as Record<string, unknown>;
+
+			const items: EnvironmentDetailItem[] = [
+				{ key: 'Versão do Python', value: typeof raw.pythonVersion === 'string' ? raw.pythonVersion : '' },
+				{ key: 'Executável', value: typeof raw.executable === 'string' ? raw.executable : '' },
+				{ key: 'Venv (sys.prefix)', value: typeof raw.prefix === 'string' ? raw.prefix : '' },
+				{ key: 'Base (base_prefix)', value: typeof raw.basePrefix === 'string' ? raw.basePrefix : '' },
+				{ key: 'Pip', value: typeof raw.pipVersion === 'string' && raw.pipVersion ? raw.pipVersion : '' },
+				{ key: 'Implementação', value: typeof raw.implementation === 'string' ? raw.implementation : '' },
+				{ key: 'Plataforma', value: typeof raw.platform === 'string' ? raw.platform : '' }
+			].filter((i) => i.value.trim().length > 0);
+
+			this.detailsCache.set(cacheKey, items);
+			return items;
 		} catch {
 			return [];
 		}
