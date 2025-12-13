@@ -24,6 +24,11 @@
         "title": "Ativar ambiente"
       },
       {
+        "command": "entropy-env-manager.deactivateEnvironment",
+        "title": "Desativar ambiente",
+        "icon": "$(debug-disconnect)"
+      },
+      {
         "command": "entropy-env-manager.exportRequirements",
         "title": "Gerar requirements.txt"
       },
@@ -62,9 +67,14 @@
           "group": "navigation@1"
         },
         {
-          "command": "entropy-env-manager.refreshEnvironments",
+          "command": "entropy-env-manager.deactivateEnvironment",
           "when": "view == entropyEnvManager.environments",
           "group": "navigation@2"
+        },
+        {
+          "command": "entropy-env-manager.refreshEnvironments",
+          "when": "view == entropyEnvManager.environments",
+          "group": "navigation@3"
         }
       ],
       "view/item/context": [

@@ -381,6 +381,42 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	);
 
+	const deactivateCommand = vscode.commands.registerCommand('entropy-env-manager.deactivateEnvironment', async () => {
+		const workspaceFolders = vscode.workspace.workspaceFolders;
+		if (!workspaceFolders || workspaceFolders.length === 0) {
+			vscode.window.showWarningMessage('Abra uma pasta ou workspace antes de desativar um ambiente.');
+			return;
+		}
+
+		let targetWorkspaceFolder: vscode.WorkspaceFolder | undefined;
+		if (workspaceFolders.length === 1) {
+			targetWorkspaceFolder = workspaceFolders[0];
+		} else {
+			const picked = await vscode.window.showQuickPick(
+				workspaceFolders.map((wf) => ({
+					label: wf.name,
+					description: wf.uri.fsPath,
+					workspaceFolder: wf
+				})),
+				{ placeHolder: 'Escolha a pasta onde desativar o ambiente' }
+			);
+			if (!picked) {
+				return;
+			}
+			targetWorkspaceFolder = picked.workspaceFolder;
+		}
+
+		try {
+			const pythonConfig = vscode.workspace.getConfiguration('python', targetWorkspaceFolder.uri);
+			await pythonConfig.update('defaultInterpreterPath', undefined, vscode.ConfigurationTarget.WorkspaceFolder);
+			vscode.window.showInformationMessage(`Ambiente desativado em: ${targetWorkspaceFolder.name}`);
+			await treeDataProvider.refreshAsync();
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			vscode.window.showErrorMessage(`Falha ao desativar ambiente: ${message}`);
+		}
+	});
+
 	const exportRequirementsCommand = vscode.commands.registerCommand(
 		'entropy-env-manager.exportRequirements',
 		async (arg?: unknown) => {
@@ -509,7 +545,7 @@ export function activate(context: vscode.ExtensionContext) {
 	});
 
 	treeDataProvider.refresh();
-	context.subscriptions.push(treeView, refreshCommand, activateCommand, exportRequirementsCommand, createCommand, helloWorldCommand, watcher, configWatcher);
+	context.subscriptions.push(treeView, refreshCommand, activateCommand, deactivateCommand, exportRequirementsCommand, createCommand, helloWorldCommand, watcher, configWatcher);
 }
 
 // This method is called when your extension is deactivated
