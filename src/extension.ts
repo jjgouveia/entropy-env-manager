@@ -14,6 +14,10 @@ type Environment = {
 	workspaceFolderName?: string;
 };
 
+type EnvironmentWithStatus = Environment & {
+	isActive: boolean;
+};
+
 type PackageInfo = {
 	name: string;
 	version: string;
@@ -21,9 +25,11 @@ type PackageInfo = {
 
 type TreeNode =
 	| { kind: 'info'; label: string }
-	| { kind: 'env'; environment: Environment }
-	| { kind: 'deps'; environment: Environment }
-	| { kind: 'pkg'; environment: Environment; pkg: PackageInfo };
+	| { kind: 'sectionActive' }
+	| { kind: 'sectionOther' }
+	| { kind: 'env'; environment: EnvironmentWithStatus }
+	| { kind: 'deps'; environment: EnvironmentWithStatus }
+	| { kind: 'pkg'; environment: EnvironmentWithStatus; pkg: PackageInfo };
 
 class EnvironmentTreeItem extends vscode.TreeItem {
 	readonly node: TreeNode;
@@ -31,36 +37,45 @@ class EnvironmentTreeItem extends vscode.TreeItem {
 	constructor(node: TreeNode) {
 		const label = node.kind === 'info'
 			? node.label
-			: node.kind === 'env'
-				? node.environment.workspaceFolderName
-					? `${node.environment.workspaceFolderName}: ${node.environment.name}`
-					: node.environment.name
-				: node.kind === 'deps'
-					? 'Dependências'
-					: `${node.pkg.name} ${node.pkg.version}`;
+			: node.kind === 'sectionActive'
+				? 'Ambiente ativo'
+				: node.kind === 'sectionOther'
+					? 'Outros ambientes'
+					: node.kind === 'env'
+						? node.environment.workspaceFolderName
+							? `${node.environment.workspaceFolderName}: ${node.environment.name}`
+							: node.environment.name
+						: node.kind === 'deps'
+							? 'Dependências'
+							: `${node.pkg.name} ${node.pkg.version}`;
 
-		const collapsibleState = node.kind === 'env'
-			? vscode.TreeItemCollapsibleState.Collapsed
-			: node.kind === 'deps'
-				? vscode.TreeItemCollapsibleState.Collapsed
-				: vscode.TreeItemCollapsibleState.None;
+		const collapsibleState = node.kind === 'sectionActive' || node.kind === 'sectionOther'
+			? vscode.TreeItemCollapsibleState.Expanded
+			: node.kind === 'env'
+				? node.environment.isActive
+					? vscode.TreeItemCollapsibleState.Expanded
+					: vscode.TreeItemCollapsibleState.Collapsed
+				: node.kind === 'deps'
+					? vscode.TreeItemCollapsibleState.Collapsed
+					: vscode.TreeItemCollapsibleState.None;
 
 		super(label, collapsibleState);
 		this.node = node;
 
-		if (node.kind === 'env') {
-			this.contextValue = 'environment';
+		if (node.kind === 'sectionActive') {
+			this.contextValue = 'sectionActive';
+			this.iconPath = new vscode.ThemeIcon('check');
+		} else if (node.kind === 'sectionOther') {
+			this.contextValue = 'sectionOther';
+			this.iconPath = new vscode.ThemeIcon('folder');
+		} else if (node.kind === 'env') {
+			this.contextValue = node.environment.isActive ? 'environmentActive' : 'environment';
 			this.description = node.environment.pythonPath;
 			this.iconPath = new vscode.ThemeIcon('python');
 			this.tooltip = node.environment.pythonPath;
 		} else if (node.kind === 'deps') {
 			this.contextValue = 'dependencies';
 			this.iconPath = new vscode.ThemeIcon('package');
-			this.command = {
-				title: 'Gerar requirements.txt',
-				command: 'entropy-env-manager.exportRequirements',
-				arguments: [node]
-			};
 		} else if (node.kind === 'pkg') {
 			this.contextValue = 'package';
 			this.iconPath = new vscode.ThemeIcon('symbol-module');
@@ -75,7 +90,7 @@ class EnvironmentTreeDataProvider implements vscode.TreeDataProvider<Environment
 	private readonly _onDidChangeTreeData = new vscode.EventEmitter<EnvironmentTreeItem | undefined>();
 	readonly onDidChangeTreeData = this._onDidChangeTreeData.event;
 
-	private environments: Environment[] = [];
+	private environments: EnvironmentWithStatus[] = [];
 	private packageCache = new Map<string, PackageInfo[]>();
 	private refreshInProgress = false;
 	private refreshQueued = false;
@@ -93,7 +108,27 @@ class EnvironmentTreeDataProvider implements vscode.TreeDataProvider<Environment
 			if (this.environments.length === 0) {
 				return [new EnvironmentTreeItem({ kind: 'info', label: 'Nenhum ambiente encontrado' })];
 			}
-			return this.environments.map((env) => new EnvironmentTreeItem({ kind: 'env', environment: env }));
+
+			return [
+				new EnvironmentTreeItem({ kind: 'sectionActive' }),
+				new EnvironmentTreeItem({ kind: 'sectionOther' })
+			];
+		}
+
+		if (element.node.kind === 'sectionActive') {
+			const active = this.environments.filter((e) => e.isActive);
+			if (active.length === 0) {
+				return [new EnvironmentTreeItem({ kind: 'info', label: 'Nenhum ambiente ativo identificado' })];
+			}
+			return active.map((env) => new EnvironmentTreeItem({ kind: 'env', environment: env }));
+		}
+
+		if (element.node.kind === 'sectionOther') {
+			const others = this.environments.filter((e) => !e.isActive);
+			if (others.length === 0) {
+				return [new EnvironmentTreeItem({ kind: 'info', label: 'Quando um outro ambiente for identificado, ele vai aparecer aqui' })];
+			}
+			return others.map((env) => new EnvironmentTreeItem({ kind: 'env', environment: env }));
 		}
 
 		if (element.node.kind === 'env') {
@@ -124,7 +159,8 @@ class EnvironmentTreeDataProvider implements vscode.TreeDataProvider<Environment
 
 		this.refreshInProgress = true;
 		try {
-			this.environments = await this.discoverEnvironments();
+			const discovered = await this.discoverEnvironments();
+			this.environments = await this.applyActiveStatus(discovered);
 			this.packageCache.clear();
 			this._onDidChangeTreeData.fire(undefined);
 		} finally {
@@ -168,7 +204,47 @@ class EnvironmentTreeDataProvider implements vscode.TreeDataProvider<Environment
 		return results;
 	}
 
-	private async getPackagesForEnvironment(env: Environment): Promise<PackageInfo[]> {
+	private async applyActiveStatus(environments: Environment[]): Promise<EnvironmentWithStatus[]> {
+		const activeByWorkspaceFolder = await this.getActiveInterpreterPathsByWorkspaceFolder();
+		return environments.map((env) => {
+			const wf = vscode.workspace.getWorkspaceFolder(env.rootUri);
+			const wfKey = wf?.uri.fsPath;
+			const activePath = wfKey ? activeByWorkspaceFolder.get(wfKey) : undefined;
+			const isActive = activePath
+				? activePath === this.normalizeFsPath(env.pythonPath)
+				: false;
+			return {
+				...env,
+				isActive
+			};
+		});
+	}
+
+	private async getActiveInterpreterPathsByWorkspaceFolder(): Promise<Map<string, string>> {
+		const map = new Map<string, string>();
+		const folders = vscode.workspace.workspaceFolders;
+		if (!folders || folders.length === 0) {
+			return map;
+		}
+
+		for (const wf of folders) {
+			const pythonConfig = vscode.workspace.getConfiguration('python', wf.uri);
+			const configuredPython = pythonConfig.get<string>('defaultInterpreterPath');
+			if (!configuredPython || configuredPython.trim().length === 0) {
+				continue;
+			}
+			map.set(wf.uri.fsPath, this.normalizeFsPath(configuredPython));
+		}
+
+		return map;
+	}
+
+	private normalizeFsPath(fsPath: string): string {
+		const normalized = path.normalize(fsPath);
+		return process.platform === 'win32' ? normalized.toLowerCase() : normalized;
+	}
+
+	private async getPackagesForEnvironment(env: EnvironmentWithStatus): Promise<PackageInfo[]> {
 		const cacheKey = env.rootUri.fsPath;
 		const cached = this.packageCache.get(cacheKey);
 		if (cached) {
@@ -297,6 +373,7 @@ export function activate(context: vscode.ExtensionContext) {
 				const pythonConfig = vscode.workspace.getConfiguration('python', wf.uri);
 				await pythonConfig.update('defaultInterpreterPath', env.pythonPath, vscode.ConfigurationTarget.WorkspaceFolder);
 				vscode.window.showInformationMessage(`Ambiente ativado: ${env.name}`);
+				await treeDataProvider.refreshAsync();
 			} catch (error) {
 				const message = error instanceof Error ? error.message : String(error);
 				vscode.window.showErrorMessage(`Falha ao ativar ambiente: ${message}`);
@@ -425,8 +502,14 @@ export function activate(context: vscode.ExtensionContext) {
 	watcher.onDidDelete(onWatcherEvent);
 	watcher.onDidChange(onWatcherEvent);
 
+	const configWatcher = vscode.workspace.onDidChangeConfiguration((e) => {
+		if (e.affectsConfiguration('python.defaultInterpreterPath')) {
+			treeDataProvider.refresh();
+		}
+	});
+
 	treeDataProvider.refresh();
-	context.subscriptions.push(treeView, refreshCommand, activateCommand, exportRequirementsCommand, createCommand, helloWorldCommand, watcher);
+	context.subscriptions.push(treeView, refreshCommand, activateCommand, exportRequirementsCommand, createCommand, helloWorldCommand, watcher, configWatcher);
 }
 
 // This method is called when your extension is deactivated

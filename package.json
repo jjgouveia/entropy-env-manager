@@ -25,11 +25,12 @@
       },
       {
         "command": "entropy-env-manager.exportRequirements",
-        "title": "Exportar dependências"
+        "title": "Gerar requirements.txt"
       },
       {
         "command": "entropy-env-manager.refreshEnvironments",
-        "title": "Atualizar ambientes"
+        "title": "Atualizar ambientes",
+        "icon": "$(refresh)"
       },
       {
         "command": "entropy-env-manager.createEnvironment",
