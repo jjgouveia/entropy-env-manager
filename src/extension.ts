@@ -417,6 +417,57 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	});
 
+	const openActiveTerminalCommand = vscode.commands.registerCommand('entropy-env-manager.openActiveTerminal', async () => {
+		const workspaceFolders = vscode.workspace.workspaceFolders;
+		if (!workspaceFolders || workspaceFolders.length === 0) {
+			vscode.window.showWarningMessage('Abra uma pasta ou workspace antes de abrir um terminal.');
+			return;
+		}
+
+		let targetWorkspaceFolder: vscode.WorkspaceFolder | undefined;
+		if (workspaceFolders.length === 1) {
+			targetWorkspaceFolder = workspaceFolders[0];
+		} else {
+			const picked = await vscode.window.showQuickPick(
+				workspaceFolders.map((wf) => ({
+					label: wf.name,
+					description: wf.uri.fsPath,
+					workspaceFolder: wf
+				})),
+				{ placeHolder: 'Escolha a pasta do ambiente ativo' }
+			);
+			if (!picked) {
+				return;
+			}
+			targetWorkspaceFolder = picked.workspaceFolder;
+		}
+
+		const pythonConfig = vscode.workspace.getConfiguration('python', targetWorkspaceFolder.uri);
+		const configuredPython = pythonConfig.get<string>('defaultInterpreterPath');
+		if (!configuredPython || configuredPython.trim().length === 0) {
+			vscode.window.showWarningMessage('Nenhum ambiente ativo identificado nesta pasta. Ative um ambiente primeiro.');
+			return;
+		}
+
+		const pythonPath = path.normalize(configuredPython);
+		const binDir = path.dirname(pythonPath);
+		const venvRoot = path.dirname(binDir);
+		const delimiter = process.platform === 'win32' ? ';' : ':';
+		const currentPath = process.env.PATH ?? '';
+		const env = {
+			...process.env,
+			VIRTUAL_ENV: venvRoot,
+			PATH: `${binDir}${delimiter}${currentPath}`
+		};
+
+		const terminal = vscode.window.createTerminal({
+			name: `Entropy (${targetWorkspaceFolder.name})`,
+			cwd: targetWorkspaceFolder.uri.fsPath,
+			env
+		});
+		terminal.show(true);
+	});
+
 	const exportRequirementsCommand = vscode.commands.registerCommand(
 		'entropy-env-manager.exportRequirements',
 		async (arg?: unknown) => {
@@ -545,7 +596,7 @@ export function activate(context: vscode.ExtensionContext) {
 	});
 
 	treeDataProvider.refresh();
-	context.subscriptions.push(treeView, refreshCommand, activateCommand, deactivateCommand, exportRequirementsCommand, createCommand, helloWorldCommand, watcher, configWatcher);
+	context.subscriptions.push(treeView, refreshCommand, activateCommand, deactivateCommand, openActiveTerminalCommand, exportRequirementsCommand, createCommand, helloWorldCommand, watcher, configWatcher);
 }
 
 // This method is called when your extension is deactivated

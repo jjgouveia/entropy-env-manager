@@ -29,6 +29,11 @@
         "icon": "$(debug-disconnect)"
       },
       {
+        "command": "entropy-env-manager.openActiveTerminal",
+        "title": "Abrir terminal no ambiente ativo",
+        "icon": "$(terminal)"
+      },
+      {
         "command": "entropy-env-manager.exportRequirements",
         "title": "Gerar requirements.txt"
       },
@@ -72,9 +77,14 @@
           "group": "navigation@2"
         },
         {
-          "command": "entropy-env-manager.refreshEnvironments",
+          "command": "entropy-env-manager.openActiveTerminal",
           "when": "view == entropyEnvManager.environments",
           "group": "navigation@3"
+        },
+        {
+          "command": "entropy-env-manager.refreshEnvironments",
+          "when": "view == entropyEnvManager.environments",
+          "group": "navigation@4"
         }
       ],
       "view/item/context": [
