@@ -56,6 +56,11 @@ class EnvironmentTreeItem extends vscode.TreeItem {
 		} else if (node.kind === 'deps') {
 			this.contextValue = 'dependencies';
 			this.iconPath = new vscode.ThemeIcon('package');
+			this.command = {
+				title: 'Gerar requirements.txt',
+				command: 'entropy-env-manager.exportRequirements',
+				arguments: [node]
+			};
 		} else if (node.kind === 'pkg') {
 			this.contextValue = 'package';
 			this.iconPath = new vscode.ThemeIcon('symbol-module');
@@ -299,6 +304,53 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	);
 
+	const exportRequirementsCommand = vscode.commands.registerCommand(
+		'entropy-env-manager.exportRequirements',
+		async (arg?: unknown) => {
+			const env = resolveEnvironmentFromCommandArg(arg);
+			if (!env) {
+				vscode.window.showWarningMessage('Nenhum ambiente selecionado.');
+				return;
+			}
+
+			const wf = vscode.workspace.getWorkspaceFolder(env.rootUri);
+			const defaultDir = wf?.uri;
+			const defaultUri = defaultDir ? vscode.Uri.joinPath(defaultDir, 'requirements.txt') : undefined;
+
+			const saveUri = await vscode.window.showSaveDialog({
+				saveLabel: 'Salvar requirements.txt',
+				defaultUri,
+				filters: {
+					'Texto': ['txt'],
+					'Todos os arquivos': ['*']
+				}
+			});
+
+			if (!saveUri) {
+				return;
+			}
+
+			await vscode.window.withProgress(
+				{
+					location: vscode.ProgressLocation.Notification,
+					title: 'Gerando requirements.txt',
+					cancellable: false
+				},
+				async () => {
+					try {
+						const result = await execFileAsync(env.pythonPath, ['-m', 'pip', 'freeze']);
+						const content = (result.stdout ?? '').toString();
+						await vscode.workspace.fs.writeFile(saveUri, Buffer.from(content, 'utf8'));
+						await vscode.window.showTextDocument(saveUri, { preview: false });
+					} catch (error) {
+						const message = error instanceof Error ? error.message : String(error);
+						vscode.window.showErrorMessage(`Falha ao gerar requirements.txt: ${message}`);
+					}
+				}
+			);
+		}
+	);
+
 	const createCommand = vscode.commands.registerCommand('entropy-env-manager.createEnvironment', async () => {
 		const workspaceFolders = vscode.workspace.workspaceFolders;
 		if (!workspaceFolders || workspaceFolders.length === 0) {
@@ -374,7 +426,7 @@ export function activate(context: vscode.ExtensionContext) {
 	watcher.onDidChange(onWatcherEvent);
 
 	treeDataProvider.refresh();
-	context.subscriptions.push(treeView, refreshCommand, activateCommand, createCommand, helloWorldCommand, watcher);
+	context.subscriptions.push(treeView, refreshCommand, activateCommand, exportRequirementsCommand, createCommand, helloWorldCommand, watcher);
 }
 
 // This method is called when your extension is deactivated

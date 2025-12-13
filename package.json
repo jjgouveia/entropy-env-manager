@@ -24,6 +24,10 @@
         "title": "Ativar ambiente"
       },
       {
+        "command": "entropy-env-manager.exportRequirements",
+        "title": "Exportar dependências"
+      },
+      {
         "command": "entropy-env-manager.refreshEnvironments",
         "title": "Atualizar ambientes"
       },
@@ -66,6 +70,11 @@
         {
           "command": "entropy-env-manager.activateEnvironment",
           "when": "view == entropyEnvManager.environments && viewItem == environment",
+          "group": "inline@1"
+        },
+        {
+          "command": "entropy-env-manager.exportRequirements",
+          "when": "view == entropyEnvManager.environments && viewItem == dependencies",
           "group": "inline@1"
         }
       ]
