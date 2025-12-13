@@ -18,13 +18,25 @@
       {
         "command": "entropy-env-manager.helloWorld",
         "title": "Hello World"
+      },
+      {
+        "command": "entropy-env-manager.activateEnvironment",
+        "title": "Ativar ambiente"
+      },
+      {
+        "command": "entropy-env-manager.refreshEnvironments",
+        "title": "Atualizar ambientes"
+      },
+      {
+        "command": "entropy-env-manager.createEnvironment",
+        "title": "Criar ambiente virtual"
       }
     ],
     "viewsContainers": {
       "activitybar": [
         {
           "id": "entropyEnvManager",
-          "title": "Entropy",
+          "title": "Ambientes",
           "icon": "resources/env-manager.svg"
         }
       ]
@@ -34,6 +46,27 @@
         {
           "id": "entropyEnvManager.environments",
           "name": "Ambientes Python"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "entropy-env-manager.createEnvironment",
+          "when": "view == entropyEnvManager.environments",
+          "group": "navigation@1"
+        },
+        {
+          "command": "entropy-env-manager.refreshEnvironments",
+          "when": "view == entropyEnvManager.environments",
+          "group": "navigation@2"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "entropy-env-manager.activateEnvironment",
+          "when": "view == entropyEnvManager.environments && viewItem == environment",
+          "group": "inline@1"
         }
       ]
     }
