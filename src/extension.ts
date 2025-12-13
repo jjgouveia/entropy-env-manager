@@ -14,22 +14,55 @@ type Environment = {
 	workspaceFolderName?: string;
 };
 
-class EnvironmentTreeItem extends vscode.TreeItem {
-	readonly environment?: Environment;
+type PackageInfo = {
+	name: string;
+	version: string;
+};
 
-	constructor(label: string, environment?: Environment) {
-		super(label, vscode.TreeItemCollapsibleState.None);
-		this.environment = environment;
-		this.contextValue = environment ? 'environment' : 'info';
-		this.description = environment?.pythonPath;
-		this.iconPath = environment ? new vscode.ThemeIcon('python') : new vscode.ThemeIcon('info');
-		this.command = environment
-			? {
-				title: 'Ativar ambiente',
-				command: 'entropy-env-manager.activateEnvironment',
-				arguments: [environment]
-			}
-			: undefined;
+type TreeNode =
+	| { kind: 'info'; label: string }
+	| { kind: 'env'; environment: Environment }
+	| { kind: 'deps'; environment: Environment }
+	| { kind: 'pkg'; environment: Environment; pkg: PackageInfo };
+
+class EnvironmentTreeItem extends vscode.TreeItem {
+	readonly node: TreeNode;
+
+	constructor(node: TreeNode) {
+		const label = node.kind === 'info'
+			? node.label
+			: node.kind === 'env'
+				? node.environment.workspaceFolderName
+					? `${node.environment.workspaceFolderName}: ${node.environment.name}`
+					: node.environment.name
+				: node.kind === 'deps'
+					? 'Dependências'
+					: `${node.pkg.name} ${node.pkg.version}`;
+
+		const collapsibleState = node.kind === 'env'
+			? vscode.TreeItemCollapsibleState.Collapsed
+			: node.kind === 'deps'
+				? vscode.TreeItemCollapsibleState.Collapsed
+				: vscode.TreeItemCollapsibleState.None;
+
+		super(label, collapsibleState);
+		this.node = node;
+
+		if (node.kind === 'env') {
+			this.contextValue = 'environment';
+			this.description = node.environment.pythonPath;
+			this.iconPath = new vscode.ThemeIcon('python');
+			this.tooltip = node.environment.pythonPath;
+		} else if (node.kind === 'deps') {
+			this.contextValue = 'dependencies';
+			this.iconPath = new vscode.ThemeIcon('package');
+		} else if (node.kind === 'pkg') {
+			this.contextValue = 'package';
+			this.iconPath = new vscode.ThemeIcon('symbol-module');
+		} else {
+			this.contextValue = 'info';
+			this.iconPath = new vscode.ThemeIcon('info');
+		}
 	}
 }
 
@@ -38,6 +71,7 @@ class EnvironmentTreeDataProvider implements vscode.TreeDataProvider<Environment
 	readonly onDidChangeTreeData = this._onDidChangeTreeData.event;
 
 	private environments: Environment[] = [];
+	private packageCache = new Map<string, PackageInfo[]>();
 	private refreshInProgress = false;
 	private refreshQueued = false;
 
@@ -46,20 +80,31 @@ class EnvironmentTreeDataProvider implements vscode.TreeDataProvider<Environment
 	}
 
 	getChildren(element?: EnvironmentTreeItem): Promise<EnvironmentTreeItem[]> {
-		if (element) {
-			return Promise.resolve([]);
+		return this.getChildrenAsync(element);
+	}
+
+	private async getChildrenAsync(element?: EnvironmentTreeItem): Promise<EnvironmentTreeItem[]> {
+		if (!element) {
+			if (this.environments.length === 0) {
+				return [new EnvironmentTreeItem({ kind: 'info', label: 'Nenhum ambiente encontrado' })];
+			}
+			return this.environments.map((env) => new EnvironmentTreeItem({ kind: 'env', environment: env }));
 		}
 
-		if (this.environments.length === 0) {
-			return Promise.resolve([new EnvironmentTreeItem('Nenhum ambiente encontrado')]);
+		if (element.node.kind === 'env') {
+			return [new EnvironmentTreeItem({ kind: 'deps', environment: element.node.environment })];
 		}
 
-		const items = this.environments.map((env) => {
-			const label = env.workspaceFolderName ? `${env.workspaceFolderName}: ${env.name}` : env.name;
-			return new EnvironmentTreeItem(label, env);
-		});
+		if (element.node.kind === 'deps') {
+			const env = element.node.environment;
+			const pkgs = await this.getPackagesForEnvironment(env);
+			if (pkgs.length === 0) {
+				return [new EnvironmentTreeItem({ kind: 'info', label: 'Nenhuma dependência encontrada' })];
+			}
+			return pkgs.map((pkg) => new EnvironmentTreeItem({ kind: 'pkg', environment: env, pkg }));
+		}
 
-		return Promise.resolve(items);
+		return [];
 	}
 
 	refresh(): void {
@@ -75,6 +120,7 @@ class EnvironmentTreeDataProvider implements vscode.TreeDataProvider<Environment
 		this.refreshInProgress = true;
 		try {
 			this.environments = await this.discoverEnvironments();
+			this.packageCache.clear();
 			this._onDidChangeTreeData.fire(undefined);
 		} finally {
 			this.refreshInProgress = false;
@@ -117,6 +163,28 @@ class EnvironmentTreeDataProvider implements vscode.TreeDataProvider<Environment
 		return results;
 	}
 
+	private async getPackagesForEnvironment(env: Environment): Promise<PackageInfo[]> {
+		const cacheKey = env.rootUri.fsPath;
+		const cached = this.packageCache.get(cacheKey);
+		if (cached) {
+			return cached;
+		}
+
+		try {
+			const result = await execFileAsync(env.pythonPath, ['-m', 'pip', 'list', '--format=json']);
+			const stdout = (result.stdout ?? '').toString();
+			const raw = JSON.parse(stdout) as Array<{ name?: unknown; version?: unknown }>;
+			const pkgs: PackageInfo[] = raw
+				.filter((p) => typeof p.name === 'string' && typeof p.version === 'string')
+				.map((p) => ({ name: p.name as string, version: p.version as string }))
+				.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+			this.packageCache.set(cacheKey, pkgs);
+			return pkgs;
+		} catch {
+			return [];
+		}
+	}
+
 	private getPythonPathForVenv(venvRootFsPath: string): string {
 		if (process.platform === 'win32') {
 			return path.join(venvRootFsPath, 'Scripts', 'python.exe');
@@ -149,6 +217,31 @@ function resolveEnvironmentFromCommandArg(arg: unknown): Environment | undefined
 		const maybe = value as { scheme?: unknown; fsPath?: unknown };
 		return typeof maybe.scheme === 'string' && typeof maybe.fsPath === 'string';
 	};
+
+	if (typeof arg === 'object' && arg !== null && 'node' in arg) {
+		const node = (arg as { node?: unknown }).node;
+		if (node && typeof node === 'object' && 'kind' in node) {
+			const kind = (node as { kind?: unknown }).kind;
+			if (kind === 'env' && 'environment' in (node as object)) {
+				const env = (node as { environment?: unknown }).environment;
+				if (env && typeof env === 'object' && env !== null && 'rootUri' in env && 'pythonPath' in env) {
+					return env as Environment;
+				}
+			}
+			if (kind === 'deps' && 'environment' in (node as object)) {
+				const env = (node as { environment?: unknown }).environment;
+				if (env && typeof env === 'object' && env !== null && 'rootUri' in env && 'pythonPath' in env) {
+					return env as Environment;
+				}
+			}
+			if (kind === 'pkg' && 'environment' in (node as object)) {
+				const env = (node as { environment?: unknown }).environment;
+				if (env && typeof env === 'object' && env !== null && 'rootUri' in env && 'pythonPath' in env) {
+					return env as Environment;
+				}
+			}
+		}
+	}
 
 	if (typeof arg === 'object' && arg !== null && 'environment' in arg) {
 		const env = (arg as { environment?: unknown }).environment;
