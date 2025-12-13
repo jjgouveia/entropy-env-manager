@@ -1,7 +1,7 @@
 {
   "name": "entropy-env-manager",
-  "displayName": "Entropy Env Manager",
-  "description": "Seamless venv creation, activation and switching for Python projects inside VSCode",
+  "displayName": "%extension.displayName%",
+  "description": "%extension.description%",
   "version": "0.0.1",
   "engines": {
     "vscode": "^1.106.1"
@@ -17,41 +17,41 @@
     "commands": [
       {
         "command": "entropy-env-manager.helloWorld",
-        "title": "Hello World"
+        "title": "%command.helloWorld.title%"
       },
       {
         "command": "entropy-env-manager.activateEnvironment",
-        "title": "Ativar ambiente"
+        "title": "%command.activateEnvironment.title%"
       },
       {
         "command": "entropy-env-manager.deactivateEnvironment",
-        "title": "Desativar ambiente",
+        "title": "%command.deactivateEnvironment.title%",
         "icon": "$(debug-disconnect)"
       },
       {
         "command": "entropy-env-manager.openActiveTerminal",
-        "title": "Abrir terminal no ambiente ativo",
+        "title": "%command.openActiveTerminal.title%",
         "icon": "$(terminal)"
       },
       {
         "command": "entropy-env-manager.exportRequirements",
-        "title": "Gerar requirements.txt"
+        "title": "%command.exportRequirements.title%"
       },
       {
         "command": "entropy-env-manager.refreshEnvironments",
-        "title": "Atualizar ambientes",
+        "title": "%command.refreshEnvironments.title%",
         "icon": "$(refresh)"
       },
       {
         "command": "entropy-env-manager.createEnvironment",
-        "title": "Criar ambiente virtual"
+        "title": "%command.createEnvironment.title%"
       }
     ],
     "viewsContainers": {
       "activitybar": [
         {
           "id": "entropyEnvManager",
-          "title": "Entropy",
+          "title": "%viewsContainer.entropyEnvManager.title%",
           "icon": "resources/env-manager.svg"
         }
       ]
@@ -60,7 +60,7 @@
       "entropyEnvManager": [
         {
           "id": "entropyEnvManager.environments",
-          "name": "Ambientes Python"
+          "name": "%view.entropyEnvManager.environments.name%"
         }
       ]
     },

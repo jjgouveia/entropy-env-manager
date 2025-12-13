@@ -8,8 +8,13 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Added
 
+- Internacionalização do manifesto e dos textos em runtime (suporte a en e pt-BR)
+- Arquivos `package.nls.json` (default), `package.nls.pt-br.json` e `package.nls.en.json`
+- Arquivos `l10n/bundle.l10n.json` (default), `l10n/bundle.l10n.pt-br.json` e `l10n/bundle.l10n.en.json`
 
-- Ainda não há alterações.
+### Changed
+
+- Inglês (en) passou a ser o idioma padrão; PT-BR continua disponível via locale `pt-br`
 
 ## [0.0.1] - 2025-12-13
 

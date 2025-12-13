@@ -45,19 +45,19 @@ class EnvironmentTreeItem extends vscode.TreeItem {
 		const label = node.kind === 'info'
 			? node.label
 			: node.kind === 'sectionActive'
-				? 'Ambiente ativo'
+				? vscode.l10n.t('Ambiente ativo')
 				: node.kind === 'sectionOther'
-					? 'Outros ambientes'
+					? vscode.l10n.t('Outros ambientes')
 					: node.kind === 'env'
 						? node.environment.workspaceFolderName
 							? `${node.environment.workspaceFolderName}: ${node.environment.name}`
 							: node.environment.name
 						: node.kind === 'details'
-							? 'Detalhes'
+							? vscode.l10n.t('Detalhes')
 							: node.kind === 'detail'
 								? node.item.key
 								: node.kind === 'deps'
-									? 'Dependências'
+									? vscode.l10n.t('Dependências')
 									: `${node.pkg.name} ${node.pkg.version}`;
 
 		const collapsibleState = node.kind === 'sectionActive' || node.kind === 'sectionOther'
@@ -128,7 +128,7 @@ class EnvironmentTreeDataProvider implements vscode.TreeDataProvider<Environment
 	private async getChildrenAsync(element?: EnvironmentTreeItem): Promise<EnvironmentTreeItem[]> {
 		if (!element) {
 			if (this.environments.length === 0) {
-				return [new EnvironmentTreeItem({ kind: 'info', label: 'Nenhum ambiente encontrado' })];
+				return [new EnvironmentTreeItem({ kind: 'info', label: vscode.l10n.t('Nenhum ambiente encontrado') })];
 			}
 
 			return [
@@ -140,7 +140,7 @@ class EnvironmentTreeDataProvider implements vscode.TreeDataProvider<Environment
 		if (element.node.kind === 'sectionActive') {
 			const active = this.environments.filter((e) => e.isActive);
 			if (active.length === 0) {
-				return [new EnvironmentTreeItem({ kind: 'info', label: 'Nenhum ambiente ativo identificado' })];
+				return [new EnvironmentTreeItem({ kind: 'info', label: vscode.l10n.t('Nenhum ambiente ativo identificado') })];
 			}
 			return active.map((env) => new EnvironmentTreeItem({ kind: 'env', environment: env }));
 		}
@@ -148,7 +148,12 @@ class EnvironmentTreeDataProvider implements vscode.TreeDataProvider<Environment
 		if (element.node.kind === 'sectionOther') {
 			const others = this.environments.filter((e) => !e.isActive);
 			if (others.length === 0) {
-				return [new EnvironmentTreeItem({ kind: 'info', label: 'Quando um outro ambiente for identificado, ele vai aparecer aqui' })];
+				return [
+					new EnvironmentTreeItem({
+						kind: 'info',
+						label: vscode.l10n.t('Quando um outro ambiente for identificado, ele vai aparecer aqui')
+					})
+				];
 			}
 			return others.map((env) => new EnvironmentTreeItem({ kind: 'env', environment: env }));
 		}
@@ -164,7 +169,7 @@ class EnvironmentTreeDataProvider implements vscode.TreeDataProvider<Environment
 			const env = element.node.environment;
 			const details = await this.getDetailsForEnvironment(env);
 			if (details.length === 0) {
-				return [new EnvironmentTreeItem({ kind: 'info', label: 'Nenhum detalhe disponível' })];
+				return [new EnvironmentTreeItem({ kind: 'info', label: vscode.l10n.t('Nenhum detalhe disponível') })];
 			}
 			return details.map((item: EnvironmentDetailItem) => new EnvironmentTreeItem({ kind: 'detail', environment: env, item }));
 		}
@@ -173,7 +178,7 @@ class EnvironmentTreeDataProvider implements vscode.TreeDataProvider<Environment
 			const env = element.node.environment;
 			const pkgs = await this.getPackagesForEnvironment(env);
 			if (pkgs.length === 0) {
-				return [new EnvironmentTreeItem({ kind: 'info', label: 'Nenhuma dependência encontrada' })];
+				return [new EnvironmentTreeItem({ kind: 'info', label: vscode.l10n.t('Nenhuma dependência encontrada') })];
 			}
 			return pkgs.map((pkg) => new EnvironmentTreeItem({ kind: 'pkg', environment: env, pkg }));
 		}
@@ -334,13 +339,13 @@ class EnvironmentTreeDataProvider implements vscode.TreeDataProvider<Environment
 			const raw = JSON.parse(stdout) as Record<string, unknown>;
 
 			const items: EnvironmentDetailItem[] = [
-				{ key: 'Versão do Python', value: typeof raw.pythonVersion === 'string' ? raw.pythonVersion : '' },
-				{ key: 'Executável', value: typeof raw.executable === 'string' ? raw.executable : '' },
-				{ key: 'Venv (sys.prefix)', value: typeof raw.prefix === 'string' ? raw.prefix : '' },
-				{ key: 'Base (base_prefix)', value: typeof raw.basePrefix === 'string' ? raw.basePrefix : '' },
-				{ key: 'Pip', value: typeof raw.pipVersion === 'string' && raw.pipVersion ? raw.pipVersion : '' },
-				{ key: 'Implementação', value: typeof raw.implementation === 'string' ? raw.implementation : '' },
-				{ key: 'Plataforma', value: typeof raw.platform === 'string' ? raw.platform : '' }
+				{ key: vscode.l10n.t('Versão do Python'), value: typeof raw.pythonVersion === 'string' ? raw.pythonVersion : '' },
+				{ key: vscode.l10n.t('Executável'), value: typeof raw.executable === 'string' ? raw.executable : '' },
+				{ key: vscode.l10n.t('Venv (sys.prefix)'), value: typeof raw.prefix === 'string' ? raw.prefix : '' },
+				{ key: vscode.l10n.t('Base (base_prefix)'), value: typeof raw.basePrefix === 'string' ? raw.basePrefix : '' },
+				{ key: vscode.l10n.t('Pip'), value: typeof raw.pipVersion === 'string' && raw.pipVersion ? raw.pipVersion : '' },
+				{ key: vscode.l10n.t('Implementação'), value: typeof raw.implementation === 'string' ? raw.implementation : '' },
+				{ key: vscode.l10n.t('Plataforma'), value: typeof raw.platform === 'string' ? raw.platform : '' }
 			].filter((i) => i.value.trim().length > 0);
 
 			this.detailsCache.set(cacheKey, items);
@@ -443,24 +448,24 @@ export function activate(context: vscode.ExtensionContext) {
 		async (arg?: unknown) => {
 			const env = resolveEnvironmentFromCommandArg(arg);
 			if (!env) {
-				vscode.window.showWarningMessage('Nenhum ambiente selecionado.');
+				vscode.window.showWarningMessage(vscode.l10n.t('Nenhum ambiente selecionado.'));
 				return;
 			}
 
 			const wf = vscode.workspace.getWorkspaceFolder(env.rootUri);
 			if (!wf) {
-				vscode.window.showWarningMessage('O ambiente selecionado não pertence a nenhuma pasta da workspace.');
+				vscode.window.showWarningMessage(vscode.l10n.t('O ambiente selecionado não pertence a nenhuma pasta da workspace.'));
 				return;
 			}
 
 			try {
 				const pythonConfig = vscode.workspace.getConfiguration('python', wf.uri);
 				await pythonConfig.update('defaultInterpreterPath', env.pythonPath, vscode.ConfigurationTarget.WorkspaceFolder);
-				vscode.window.showInformationMessage(`Ambiente ativado: ${env.name}`);
+				vscode.window.showInformationMessage(vscode.l10n.t('Ambiente ativado: {0}', env.name));
 				await treeDataProvider.refreshAsync();
 			} catch (error) {
 				const message = error instanceof Error ? error.message : String(error);
-				vscode.window.showErrorMessage(`Falha ao ativar ambiente: ${message}`);
+				vscode.window.showErrorMessage(vscode.l10n.t('Falha ao ativar ambiente: {0}', message));
 			}
 		}
 	);
@@ -468,7 +473,7 @@ export function activate(context: vscode.ExtensionContext) {
 	const deactivateCommand = vscode.commands.registerCommand('entropy-env-manager.deactivateEnvironment', async () => {
 		const workspaceFolders = vscode.workspace.workspaceFolders;
 		if (!workspaceFolders || workspaceFolders.length === 0) {
-			vscode.window.showWarningMessage('Abra uma pasta ou workspace antes de desativar um ambiente.');
+			vscode.window.showWarningMessage(vscode.l10n.t('Abra uma pasta ou workspace antes de desativar um ambiente.'));
 			return;
 		}
 
@@ -482,7 +487,7 @@ export function activate(context: vscode.ExtensionContext) {
 					description: wf.uri.fsPath,
 					workspaceFolder: wf
 				})),
-				{ placeHolder: 'Escolha a pasta onde desativar o ambiente' }
+				{ placeHolder: vscode.l10n.t('Escolha a pasta onde desativar o ambiente') }
 			);
 			if (!picked) {
 				return;
@@ -493,18 +498,18 @@ export function activate(context: vscode.ExtensionContext) {
 		try {
 			const pythonConfig = vscode.workspace.getConfiguration('python', targetWorkspaceFolder.uri);
 			await pythonConfig.update('defaultInterpreterPath', undefined, vscode.ConfigurationTarget.WorkspaceFolder);
-			vscode.window.showInformationMessage(`Ambiente desativado em: ${targetWorkspaceFolder.name}`);
+			vscode.window.showInformationMessage(vscode.l10n.t('Ambiente desativado em: {0}', targetWorkspaceFolder.name));
 			await treeDataProvider.refreshAsync();
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
-			vscode.window.showErrorMessage(`Falha ao desativar ambiente: ${message}`);
+			vscode.window.showErrorMessage(vscode.l10n.t('Falha ao desativar ambiente: {0}', message));
 		}
 	});
 
 	const openActiveTerminalCommand = vscode.commands.registerCommand('entropy-env-manager.openActiveTerminal', async () => {
 		const workspaceFolders = vscode.workspace.workspaceFolders;
 		if (!workspaceFolders || workspaceFolders.length === 0) {
-			vscode.window.showWarningMessage('Abra uma pasta ou workspace antes de abrir um terminal.');
+			vscode.window.showWarningMessage(vscode.l10n.t('Abra uma pasta ou workspace antes de abrir um terminal.'));
 			return;
 		}
 
@@ -518,7 +523,7 @@ export function activate(context: vscode.ExtensionContext) {
 					description: wf.uri.fsPath,
 					workspaceFolder: wf
 				})),
-				{ placeHolder: 'Escolha a pasta do ambiente ativo' }
+				{ placeHolder: vscode.l10n.t('Escolha a pasta do ambiente ativo') }
 			);
 			if (!picked) {
 				return;
@@ -529,7 +534,7 @@ export function activate(context: vscode.ExtensionContext) {
 		const pythonConfig = vscode.workspace.getConfiguration('python', targetWorkspaceFolder.uri);
 		const configuredPython = pythonConfig.get<string>('defaultInterpreterPath');
 		if (!configuredPython || configuredPython.trim().length === 0) {
-			vscode.window.showWarningMessage('Nenhum ambiente ativo identificado nesta pasta. Ative um ambiente primeiro.');
+			vscode.window.showWarningMessage(vscode.l10n.t('Nenhum ambiente ativo identificado nesta pasta. Ative um ambiente primeiro.'));
 			return;
 		}
 
@@ -545,7 +550,7 @@ export function activate(context: vscode.ExtensionContext) {
 		};
 
 		const terminal = vscode.window.createTerminal({
-			name: `Entropy (${targetWorkspaceFolder.name})`,
+			name: vscode.l10n.t('Entropy ({0})', targetWorkspaceFolder.name),
 			cwd: targetWorkspaceFolder.uri.fsPath,
 			env
 		});
@@ -557,7 +562,7 @@ export function activate(context: vscode.ExtensionContext) {
 		async (arg?: unknown) => {
 			const env = resolveEnvironmentFromCommandArg(arg);
 			if (!env) {
-				vscode.window.showWarningMessage('Nenhum ambiente selecionado.');
+				vscode.window.showWarningMessage(vscode.l10n.t('Nenhum ambiente selecionado.'));
 				return;
 			}
 
@@ -566,11 +571,11 @@ export function activate(context: vscode.ExtensionContext) {
 			const defaultUri = defaultDir ? vscode.Uri.joinPath(defaultDir, 'requirements.txt') : undefined;
 
 			const saveUri = await vscode.window.showSaveDialog({
-				saveLabel: 'Salvar requirements.txt',
+				saveLabel: vscode.l10n.t('Salvar requirements.txt'),
 				defaultUri,
 				filters: {
-					'Texto': ['txt'],
-					'Todos os arquivos': ['*']
+					[vscode.l10n.t('Texto')]: ['txt'],
+					[vscode.l10n.t('Todos os arquivos')]: ['*']
 				}
 			});
 
@@ -581,7 +586,7 @@ export function activate(context: vscode.ExtensionContext) {
 			await vscode.window.withProgress(
 				{
 					location: vscode.ProgressLocation.Notification,
-					title: 'Gerando requirements.txt',
+					title: vscode.l10n.t('Gerando requirements.txt'),
 					cancellable: false
 				},
 				async () => {
@@ -592,7 +597,7 @@ export function activate(context: vscode.ExtensionContext) {
 						await vscode.window.showTextDocument(saveUri, { preview: false });
 					} catch (error) {
 						const message = error instanceof Error ? error.message : String(error);
-						vscode.window.showErrorMessage(`Falha ao gerar requirements.txt: ${message}`);
+						vscode.window.showErrorMessage(vscode.l10n.t('Falha ao gerar requirements.txt: {0}', message));
 					}
 				}
 			);
@@ -602,7 +607,7 @@ export function activate(context: vscode.ExtensionContext) {
 	const createCommand = vscode.commands.registerCommand('entropy-env-manager.createEnvironment', async () => {
 		const workspaceFolders = vscode.workspace.workspaceFolders;
 		if (!workspaceFolders || workspaceFolders.length === 0) {
-			vscode.window.showWarningMessage('Abra uma pasta ou workspace antes de criar um ambiente.');
+			vscode.window.showWarningMessage(vscode.l10n.t('Abra uma pasta ou workspace antes de criar um ambiente.'));
 			return;
 		}
 
@@ -616,7 +621,7 @@ export function activate(context: vscode.ExtensionContext) {
 					description: wf.uri.fsPath,
 					workspaceFolder: wf
 				})),
-				{ placeHolder: 'Escolha a pasta onde criar o ambiente' }
+				{ placeHolder: vscode.l10n.t('Escolha a pasta onde criar o ambiente') }
 			);
 
 			if (!picked) {
@@ -626,7 +631,7 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 
 		const envPathInput = await vscode.window.showInputBox({
-			prompt: 'Caminho do ambiente (relativo à pasta do projeto ou absoluto)',
+			prompt: vscode.l10n.t('Caminho do ambiente (relativo à pasta do projeto ou absoluto)'),
 			value: '.venv'
 		});
 
@@ -645,7 +650,7 @@ export function activate(context: vscode.ExtensionContext) {
 		await vscode.window.withProgress(
 			{
 				location: vscode.ProgressLocation.Notification,
-				title: 'Criando ambiente virtual',
+				title: vscode.l10n.t('Criando ambiente virtual'),
 				cancellable: false
 			},
 			async () => {
@@ -653,18 +658,18 @@ export function activate(context: vscode.ExtensionContext) {
 					await execFileAsync(pythonExecutable, ['-m', 'venv', envFsPath], {
 						cwd: targetWorkspaceFolder.uri.fsPath
 					});
-					vscode.window.showInformationMessage(`Ambiente criado em: ${envFsPath}`);
+					vscode.window.showInformationMessage(vscode.l10n.t('Ambiente criado em: {0}', envFsPath));
 					await treeDataProvider.refreshAsync();
 				} catch (error) {
 					const message = error instanceof Error ? error.message : String(error);
-					vscode.window.showErrorMessage(`Falha ao criar ambiente: ${message}`);
+					vscode.window.showErrorMessage(vscode.l10n.t('Falha ao criar ambiente: {0}', message));
 				}
 			}
 		);
 	});
 
 	const helloWorldCommand = vscode.commands.registerCommand('entropy-env-manager.helloWorld', () => {
-		vscode.window.showInformationMessage('Hello World from Entropy Env Manager!');
+		vscode.window.showInformationMessage(vscode.l10n.t('Hello World from Entropy Env Manager!'));
 	});
 
 	const watcher = vscode.workspace.createFileSystemWatcher('**/pyvenv.cfg');

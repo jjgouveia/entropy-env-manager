@@ -1,0 +1,13 @@
+{
+    "extension.displayName": "Entropy Env Manager",
+    "extension.description": "Seamless venv creation, activation and switching for Python projects inside VSCode",
+    "viewsContainer.entropyEnvManager.title": "Entropy",
+    "view.entropyEnvManager.environments.name": "Python Environments",
+    "command.helloWorld.title": "Hello World",
+    "command.activateEnvironment.title": "Activate environment",
+    "command.deactivateEnvironment.title": "Deactivate environment",
+    "command.openActiveTerminal.title": "Open terminal in active environment",
+    "command.exportRequirements.title": "Generate requirements.txt",
+    "command.refreshEnvironments.title": "Refresh environments",
+    "command.createEnvironment.title": "Create virtual environment"
+}

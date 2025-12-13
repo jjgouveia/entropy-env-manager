@@ -1,0 +1,13 @@
+{
+    "extension.displayName": "Entropy Env Manager",
+    "extension.description": "Gerenciamento de ambientes virtuais Python (venv) no VS Code",
+    "viewsContainer.entropyEnvManager.title": "Entropy",
+    "view.entropyEnvManager.environments.name": "Ambientes Python",
+    "command.helloWorld.title": "Hello World",
+    "command.activateEnvironment.title": "Ativar ambiente",
+    "command.deactivateEnvironment.title": "Desativar ambiente",
+    "command.openActiveTerminal.title": "Abrir terminal no ambiente ativo",
+    "command.exportRequirements.title": "Gerar requirements.txt",
+    "command.refreshEnvironments.title": "Atualizar ambientes",
+    "command.createEnvironment.title": "Criar ambiente virtual"
+}
