@@ -51,7 +51,7 @@
       "activitybar": [
         {
           "id": "entropyEnvManager",
-          "title": "Ambientes",
+          "title": "Entropy",
           "icon": "resources/env-manager.svg"
         }
       ]
@@ -73,7 +73,7 @@
         },
         {
           "command": "entropy-env-manager.deactivateEnvironment",
-          "when": "view == entropyEnvManager.environments",
+          "when": "view == entropyEnvManager.environments && entropyEnvManager.hasActiveEnvironment",
           "group": "navigation@2"
         },
         {

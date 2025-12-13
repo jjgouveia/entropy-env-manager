@@ -195,6 +195,11 @@ class EnvironmentTreeDataProvider implements vscode.TreeDataProvider<Environment
 		try {
 			const discovered = await this.discoverEnvironments();
 			this.environments = await this.applyActiveStatus(discovered);
+			await vscode.commands.executeCommand(
+				'setContext',
+				'entropyEnvManager.hasActiveEnvironment',
+				this.environments.some((e) => e.isActive)
+			);
 			this.packageCache.clear();
 			this.detailsCache.clear();
 			this._onDidChangeTreeData.fire(undefined);
