@@ -9,5 +9,10 @@
     "command.openActiveTerminal.title": "Open terminal in active environment",
     "command.exportRequirements.title": "Generate requirements.txt",
     "command.refreshEnvironments.title": "Refresh environments",
-    "command.createEnvironment.title": "Create virtual environment"
+    "command.createEnvironment.title": "Create virtual environment",
+    "command.deleteEnvironment.title": "Delete environment",
+    "command.checkOutdatedDependencies.title": "Check outdated dependencies",
+    "configuration.entropyEnvManager.title": "Entropy Env Manager",
+    "configuration.entropyEnvManager.additionalExcludeGlobs.description": "Additional glob patterns that should be ignored while searching for virtual environments (ex: **/legacy/**).",
+    "configuration.entropyEnvManager.showDependenciesSection.description": "Toggle whether the dependencies (pip list) section is shown for each environment."
 }

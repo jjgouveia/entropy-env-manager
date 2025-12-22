@@ -9,5 +9,7 @@
     "command.openActiveTerminal.title": "Abrir terminal no ambiente ativo",
     "command.exportRequirements.title": "Gerar requirements.txt",
     "command.refreshEnvironments.title": "Atualizar ambientes",
-    "command.createEnvironment.title": "Criar ambiente virtual"
+    "command.createEnvironment.title": "Criar ambiente virtual",
+    "command.deleteEnvironment.title": "Excluir ambiente",
+    "command.checkOutdatedDependencies.title": "Checar dependências desatualizadas"
 }

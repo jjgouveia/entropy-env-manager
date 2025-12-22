@@ -20,10 +20,6 @@
         "title": "%command.helloWorld.title%"
       },
       {
-        "command": "entropy-env-manager.activateEnvironment",
-        "title": "%command.activateEnvironment.title%"
-      },
-      {
         "command": "entropy-env-manager.deactivateEnvironment",
         "title": "%command.deactivateEnvironment.title%",
         "icon": "$(debug-disconnect)"
@@ -45,6 +41,41 @@
       {
         "command": "entropy-env-manager.createEnvironment",
         "title": "%command.createEnvironment.title%"
+      },
+      {
+        "command": "entropy-env-manager.activateEnvironment",
+        "title": "%command.activateEnvironment.title%",
+        "icon": "$(debug-start)"
+      },
+      {
+        "command": "entropy-env-manager.deleteEnvironment",
+        "title": "%command.deleteEnvironment.title%",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "entropy-env-manager.checkOutdatedDependencies",
+        "title": "%command.checkOutdatedDependencies.title%",
+        "icon": "$(arrow-circle-up)"
+      }
+    ],
+    "configuration": [
+      {
+        "title": "%configuration.entropyEnvManager.title%",
+        "properties": {
+          "entropyEnvManager.additionalExcludeGlobs": {
+            "type": "array",
+            "markdownDescription": "%configuration.entropyEnvManager.additionalExcludeGlobs.description%",
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "entropyEnvManager.showDependenciesSection": {
+            "type": "boolean",
+            "markdownDescription": "%configuration.entropyEnvManager.showDependenciesSection.description%",
+            "default": true
+          }
+        }
       }
     ],
     "viewsContainers": {
@@ -94,9 +125,19 @@
           "group": "inline@1"
         },
         {
+          "command": "entropy-env-manager.deleteEnvironment",
+          "when": "view == entropyEnvManager.environments && viewItem == environment",
+          "group": "inline@2"
+        },
+        {
           "command": "entropy-env-manager.exportRequirements",
           "when": "view == entropyEnvManager.environments && viewItem == dependencies",
           "group": "inline@1"
+        },
+        {
+          "command": "entropy-env-manager.checkOutdatedDependencies",
+          "when": "view == entropyEnvManager.environments && viewItem == dependencies",
+          "group": "inline@2"
         }
       ]
     }
